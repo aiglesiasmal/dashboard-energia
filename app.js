@@ -160,7 +160,7 @@
       type: mensual ? 'bar' : 'line',
       data: {
         labels: s.puntos.map((p) => fechaCorta(p.t)),
-        datasets: [{ label: s.nombre, data: s.puntos.map((p) => p.v), backgroundColor: css('--accent'), borderColor: css('--accent'), borderWidth: mensual ? 0 : 2, pointRadius: 0, tension: 0.25, barPercentage: 0.8 }],
+        datasets: [{ label: s.nombre, data: s.puntos.map((p) => p.v), backgroundColor: css('--serie-real'), borderColor: css('--serie-real'), borderWidth: mensual ? 0 : 2, pointRadius: 0, tension: 0.25, barPercentage: 0.8 }],
       },
       options: baseOpciones({
         plugins: { ...baseOpciones().plugins, legend: { display: false }, tooltip: { callbacks: { label: (c) => `${nf(0).format(c.parsed.y)} ${u}` } } },

@@ -20,14 +20,19 @@
   --accent-ink: #ffffff;
   --highlight: #ffd400;     /* solo fondo de controles y realces, nunca texto (1.4:1) */
 
-  /* colores por tecnologia */
-  --eolica: #2a9d8f;
-  --solar: #e9a23b;
-  --hidraulica: #3a7bd5;
-  --nuclear: #7a5bc7;
-  --gas: #d9643a;
-  --carbon: #3b3f45;
-  --otras: #a7b0ab;
+  /* colores por tecnologia (anillo y mix): todos >= 3:1 sobre blanco y sobre --bg */
+  --eolica: #4c9a2a;
+  --solar: #b07400;
+  --hidraulica: #1f6fd1;
+  --nuclear: #4b3f9e;
+  --gas: #c8553d;
+  --carbon: #5a4636;
+  --otras: #767676;
+
+  /* series de demanda (estilo REE adaptado a fondo claro) */
+  --serie-real: #a87900;        /* ambar, 3.9:1 sobre blanco */
+  --serie-prevista: #2e8540;    /* verde, trazo discontinuo */
+  --serie-programada: #d0021b;  /* rojo, en escalon */
 
   --font: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
   --text-kpi: clamp(2rem, 3.4vw, 2.75rem);

@@ -1,0 +1,17 @@
+# Secretos y configuracion local
+.env
+.env.*
+
+# Bases de datos (el catalogo nunca debe publicarse)
+*.sqlite
+*.sqlite-journal
+*.sqlite3
+*.db
+
+# Generados y del sistema
+*.log
+__pycache__/
+*.pyc
+Thumbs.db
+Desktop.ini
+.DS_Store

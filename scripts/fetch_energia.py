@@ -9,6 +9,8 @@ Uso:
 Fuentes (solo libreria estandar):
   - Como va Espana (https://comovaespana.es/datos-abiertos/, sin clave): precios diarios (OMIE, PVPC),
     mix mensual por tecnologia (Eurostat), % renovable, produccion y demanda mensual (REE).
+  - REData (apidatos.ree.es, sin clave): curva de demanda del ultimo dia cerrado cada 5 minutos
+    (real, prevista y programada) en data/demanda-dia.json.
   - ESIOS (Red Electrica), solo para la demanda diaria y solo si hay token en ESIOS_TOKEN
     (secreto de GitHub Actions o variable de entorno). Indicador 1293, sin verificar todavia con token real.
 
@@ -28,6 +30,12 @@ RAIZ = Path(__file__).resolve().parent.parent
 UA = 'Mozilla/5.0 (compatible; dashboard-energia/1.0)'
 CVE = 'https://comovaespana.es/datos/{}.json'
 ESIOS = 'https://api.esios.ree.es/indicators/{}'
+# REData (Red Electrica, sin clave): demanda nacional en tiempo real. Ignora time_trunc=hour y devuelve
+# un punto cada 5 minutos en hora local con desfase (+01:00 / +02:00).
+REDATA_DIA = ('https://apidatos.ree.es/es/datos/demanda/demanda-tiempo-real'
+              '?start_date={d}T00:00&end_date={d}T23:59&time_trunc=hour')
+SERIES_DIA = [('Real', 'real'), ('Prevista', 'prevista'), ('Programada', 'programada')]  # sin "Programada total"
+RANGO_DIA_MW = (10000, 60000)
 LIC_CVE = 'CC BY 4.0 (¿Cómo va España?)'
 
 MIX = [('electricidad-eolica', 'Eólica'), ('electricidad-solar', 'Solar'), ('electricidad-hidraulica', 'Hidráulica'),
@@ -170,6 +178,103 @@ def obtener(ind, funcion, previas, hoy, avisos):
         return s
 
 
+def ultimo_domingo(anio, mes):
+    d = dt.date(anio, mes + 1, 1) - dt.timedelta(days=1)
+    return d - dt.timedelta(days=(d.weekday() + 1) % 7)
+
+
+def offset_madrid(instante_utc):
+    """Desfase de la Espana peninsular segun la regla de la UE (sin depender de tzdata):
+    +2 h entre el ultimo domingo de marzo y el ultimo domingo de octubre, a la 01:00 UTC; +1 h el resto."""
+    y = instante_utc.year
+    ini = dt.datetime.combine(ultimo_domingo(y, 3), dt.time(1), dt.timezone.utc)
+    fin = dt.datetime.combine(ultimo_domingo(y, 10), dt.time(1), dt.timezone.utc)
+    return dt.timedelta(hours=2 if ini <= instante_utc < fin else 1)
+
+
+def hoy_madrid():
+    ahora = dt.datetime.now(dt.timezone.utc)
+    return (ahora + offset_madrid(ahora)).date()
+
+
+def puntos_esperados(dia):
+    """Intervalos de 5 min del dia en hora de Madrid: 288, 276 (ultimo domingo de marzo) o 300 (de octubre)."""
+    d = dt.date.fromisoformat(dia)
+    if d == ultimo_domingo(d.year, 3): return {276}
+    if d == ultimo_domingo(d.year, 10): return {300}
+    return {288}
+
+
+def demanda_dia(dia):
+    """Descarga un dia cerrado de REData y lo deja en un eje comun de horas locales con desfase."""
+    if 'demanda-dia' in SIMULAR_FALLO: raise FalloSerie('fallo simulado de descarga')
+    j = get_json(REDATA_DIA.format(d=dia))
+    por_tipo = {s['type']: s['attributes'] for s in j.get('included', [])}
+    faltan = [t for t, _ in SERIES_DIA if t not in por_tipo]
+    if faltan: raise FalloSerie(f'faltan series en REData: {faltan}')
+    eje = [v['datetime'] for v in por_tipo['Real']['values']]
+    series = []
+    for tipo, ident in SERIES_DIA:
+        m = {v['datetime']: v['value'] for v in por_tipo[tipo]['values']}
+        series.append({'id': ident, 'nombre': tipo, 'valores': [m.get(t) for t in eje]})
+    return {'dia': dia, 'unidad': 'MW', 'intervalo_min': 5,
+            'fuente': 'Red Eléctrica, REData: demanda nacional en tiempo real',
+            'url_fuente': 'https://demanda.ree.es', 'url_dato': REDATA_DIA.format(d=dia), 'via': 'API REData',
+            'licencia': 'Red Eléctrica: uso informativo y no comercial, citando la fuente y la fecha de actualización',
+            'actualizado_fuente': j['data']['attributes'].get('last-update', ''),
+            'horas': [t[11:16] + t[23:] for t in eje],  # "00:05+01:00": hora local con desfase
+            'series': series, '_eje': eje}
+
+
+def validar_dia(doc, previo):
+    eje, n, errores = doc['_eje'], len(doc['_eje']), []
+    if n not in puntos_esperados(doc['dia']):
+        errores.append(f"{n} puntos (se esperaban {sorted(puntos_esperados(doc['dia']))})")
+    if any(not t.startswith(doc['dia']) for t in eje):
+        errores.append('hay puntos de otro día')
+    try:
+        ts = [dt.datetime.fromisoformat(t.replace('Z', '+00:00')) for t in eje]
+        pasos = {int((b - a).total_seconds()) for a, b in zip(ts, ts[1:])}
+        if pasos != {300}: errores.append(f'pasos de tiempo irregulares: {sorted(pasos)} s')
+    except ValueError:
+        errores.append('fechas con formato inesperado')
+    if eje and eje[-1][11:16] != '23:55':
+        errores.append(f'día sin cerrar (último punto {eje[-1][11:16]})')
+    lo, hi = RANGO_DIA_MW
+    for s in doc['series']:
+        validos = [v for v in s['valores'] if isinstance(v, (int, float)) and math.isfinite(v)]
+        if len(validos) < 0.95 * n: errores.append(f"{s['id']}: solo {len(validos)} de {n} valores")
+        if any(not lo <= v <= hi for v in validos): errores.append(f"{s['id']}: valores fuera de [{lo}, {hi}] MW")
+    if previo and doc['dia'] < previo.get('dia', ''):
+        errores.append(f"el día retrocede ({previo['dia']} -> {doc['dia']})")
+    return errores
+
+
+def actualizar_dia(out, dia, hoy, ahora, avisos):
+    """data/demanda-dia.json: si falla, conserva el anterior (sin_actualizar); si no hay anterior, solo avisa."""
+    ruta, previo = out / 'demanda-dia.json', leer_previo(out, 'demanda-dia')
+    try:
+        doc = demanda_dia(dia)
+        errores = validar_dia(doc, previo)
+        if errores: raise FalloSerie('; '.join(errores))
+        del doc['_eje']
+        doc['estado'] = 'al_dia' if (hoy - dt.date.fromisoformat(dia)).days <= 2 else 'retrasada'
+    except Exception as e:
+        avisos.append(f'demanda-dia ({dia}): {e}')
+        if not previo:
+            print('demanda-dia.json: no se genera (falló y no hay versión anterior)'); return
+        doc = dict(previo, estado='sin_actualizar')
+    doc['ultimo_dato'] = doc['dia']
+    datos = ('dia', 'horas', 'series')
+    cambia_datos = previo is None or any(doc.get(k) != previo.get(k) for k in datos)
+    cambia_algo = cambia_datos or any(doc.get(k) != previo.get(k) for k in ('estado', 'actualizado_fuente'))
+    if cambia_algo:
+        doc = {'actualizado_en': ahora if cambia_datos else previo['actualizado_en'], **{k: v for k, v in doc.items() if k != 'actualizado_en'}}
+        escribir_atomico(ruta, doc)
+    print(f"demanda-dia.json: {'datos nuevos' if cambia_datos else ('solo estado/metadatos' if cambia_algo else 'sin cambios, no se escribe')}"
+          f" | día {doc['dia']}, {len(doc['horas'])} puntos, {doc['estado']}")
+
+
 def leer_previo(out, nombre):
     p = out / f'{nombre}.json'
     if not p.exists(): return None
@@ -202,6 +307,7 @@ def main():
     ap.add_argument('--simular-fallo', default='')
     ap.add_argument('--simular-vacio', default='')
     ap.add_argument('--simular-corrupto', default='')
+    ap.add_argument('--dia', default='', help='día de REData (AAAA-MM-DD); por defecto, ayer en hora de Madrid')
     a = ap.parse_args()
     SIMULAR_FALLO.update(filter(None, a.simular_fallo.split(',')))
     SIMULAR_VACIO.update(filter(None, a.simular_vacio.split(',')))
@@ -269,6 +375,10 @@ def main():
         print(f'{nombre}.json: {accion}')
         for s in series:
             print(f"  {s['id']:26} {len(s['puntos']):3} puntos, último {s['ultimo_dato']}, {s['estado']}")
+
+    # Curva del dia (REData): el dia cerrado mas reciente en hora de Madrid
+    dia = a.dia or (hoy_madrid() - dt.timedelta(days=1)).isoformat()
+    actualizar_dia(out, dia, hoy_madrid(), ahora, avisos)
 
     for av in avisos:  # en GitHub Actions aparecen como avisos en el resumen de la ejecución
         print(f'::warning::{av}' if os.environ.get('GITHUB_ACTIONS') else f'AVISO: {av}', file=sys.stderr)

@@ -171,6 +171,78 @@
       s.puntos.slice().reverse().map((p) => [fechaLarga(p.t), nf(0).format(p.v)]));
   }
 
+  // Cursor vertical de 1 px en la posicion del tooltip (plugin solo para este grafico)
+  const cursor = {
+    id: 'cursor',
+    afterDatasetsDraw(chart) {
+      const activo = chart.tooltip?.getActiveElements?.() || [];
+      if (!activo.length) return;
+      const { ctx, chartArea: { top, bottom } } = chart;
+      const x = Math.round(activo[0].element.x) + 0.5;
+      ctx.save(); ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom);
+      ctx.lineWidth = 1; ctx.strokeStyle = css('--ink'); ctx.stroke(); ctx.restore();
+    },
+  };
+
+  // Curva del dia (REData cada 5 min): real continua, prevista discontinua, programada en escalon
+  function pintarDemandaDia(doc) {
+    const horas = doc.horas.map((h) => h.slice(0, 5));          // "00:05+01:00" -> "00:05"
+    const desfase = (i) => `UTC${doc.horas[i].slice(5, 8).replace('+0', '+')}`;
+    const estilo = {
+      real: { color: css('--serie-real'), borderWidth: 2.5 },
+      prevista: { color: css('--serie-prevista'), borderWidth: 2, borderDash: [6, 4] },
+      programada: { color: css('--serie-programada'), borderWidth: 2, stepped: 'after' },
+    };
+    const ctx = document.getElementById('c-demanda-dia');
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: horas,
+        datasets: doc.series.map((s) => {
+          const e = estilo[s.id];
+          return { label: s.nombre, data: s.valores, borderColor: e.color, backgroundColor: e.color, borderWidth: e.borderWidth,
+            borderDash: e.borderDash, stepped: e.stepped || false, pointRadius: 0, pointHoverRadius: 3, tension: 0, pointStyle: 'line' };
+        }),
+      },
+      options: baseOpciones({
+        animation: false,
+        scales: {
+          ...baseOpciones().scales,
+          x: { ...baseOpciones().scales.x, ticks: { ...baseOpciones().scales.x.ticks, autoSkip: false, maxRotation: 0,
+            callback: (v, i) => (horas[i].endsWith(':00') && +horas[i].slice(0, 2) % 2 === 0 ? horas[i].slice(0, 2) : null) } },
+          y: { ...baseOpciones().scales.y, ticks: { ...baseOpciones().scales.y.ticks, callback: (v) => nf(0).format(v) } },
+        },
+        plugins: {
+          ...baseOpciones().plugins,
+          // leyenda con muestras de linea: cada serie ensena su trazo (continuo, discontinuo, escalon)
+          legend: { ...baseOpciones().plugins.legend, labels: { ...baseOpciones().plugins.legend.labels, usePointStyle: true, boxWidth: 28 } },
+          tooltip: {
+            backgroundColor: css('--ink'), titleColor: '#fff', bodyColor: '#fff', boxPadding: 4,
+            titleFont: { family: css('--font'), weight: '600' }, bodyFont: { family: css('--font') },
+            callbacks: {
+              title: (items) => `${horas[items[0].dataIndex]} (${desfase(items[0].dataIndex)})`,
+              label: (c) => `${c.dataset.label}: ${c.parsed.y == null ? 's/d' : nf(0).format(c.parsed.y) + ' MW'}`,
+            },
+          },
+        },
+      }),
+      plugins: [cursor],
+    });
+
+    const real = doc.series.find((s) => s.id === 'real').valores;
+    const iMax = real.indexOf(Math.max(...real.filter((v) => v != null)));
+    const iMin = real.indexOf(Math.min(...real.filter((v) => v != null)));
+    const act = doc.actualizado_fuente ? new Date(doc.actualizado_fuente).toLocaleString('es-ES', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : 's/d';
+    document.getElementById('demanda-dia-explain').textContent =
+      `Demanda eléctrica nacional del ${fechaLarga(doc.dia)}, cada 5 minutos: la real, la que Red Eléctrica preveía y la programada, en megavatios (MW).`;
+    document.getElementById('demanda-dia-nota').textContent =
+      `Máxima real: ${nf(0).format(real[iMax])} MW a las ${horas[iMax]}. Mínima: ${nf(0).format(real[iMin])} MW a las ${horas[iMin]}. Fuente: Red Eléctrica (REData), actualizado el ${act}.`;
+    ctx.setAttribute('aria-label', `Demanda eléctrica del ${fechaLarga(doc.dia)} cada 5 minutos. Máxima real ${nf(0).format(real[iMax])} MW a las ${horas[iMax]}; mínima ${nf(0).format(real[iMin])} MW a las ${horas[iMin]}.`);
+    const enlace = `<a href="${esc(doc.url_fuente)}">${esc(doc.via)}</a>`;
+    document.getElementById('lista-fuentes').insertAdjacentHTML('beforeend',
+      `<li><strong>Demanda del día cada 5 minutos</strong><span>${esc(doc.fuente)}. Vía ${enlace}. Actualizado el ${esc(act)}.</span><span>${esc(doc.licencia)}</span></li>`);
+  }
+
   function pintarFuentes(docs) {
     const vistas = new Set();
     const items = [];
@@ -207,6 +279,14 @@
       pintarFuentes([precios, mix, demanda]);
     } catch (e) {
       document.getElementById('actualizado').textContent = `No se han podido cargar los datos (${e.message}). Prueba a recargar la página.`;
+      console.error(e);
+      return;
+    }
+    // La curva del dia es independiente: si falla, solo su panel muestra el error
+    try {
+      pintarDemandaDia(await cargar('demanda-dia'));
+    } catch (e) {
+      document.getElementById('demanda-dia-nota').textContent = `No se ha podido cargar la curva del día (${e.message}).`;
       console.error(e);
     }
   }

@@ -117,6 +117,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
 .panel .notice { margin: -6px 0 18px; }
 .chart { position: relative; height: 320px; }
 .chart-tall { height: 380px; }
+.chart-note { margin: 12px 0 0; min-height: 1.55em; color: var(--muted); font-size: var(--text-sm); }
 
 /* control segmentado */
 .segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; margin: 0; }

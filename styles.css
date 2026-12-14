@@ -104,6 +104,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
 .panel h2 { margin: 0; font-size: var(--text-heading); font-weight: 700; letter-spacing: -0.015em; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .explain { margin: 8px 0 18px; max-width: 65ch; color: var(--muted); }
+.panel .notice { margin: -6px 0 18px; }
 .chart { position: relative; height: 320px; }
 .chart-tall { height: 380px; }
 
@@ -139,6 +140,8 @@ thead th { position: sticky; top: 0; background: var(--surface); font-weight: 60
   .kpi:nth-child(3) { border-left: 0; }
   .kpi:nth-child(n+3) { border-top: 1px solid var(--line); }
   .kpi { min-height: 190px; }
+  /* reserva 2 lineas para la fecha que rellena app.js (3 en movil); en escritorio cabe en 1 y no hace falta */
+  .updated { min-height: 3.1em; }
 }
 @media (max-width: 560px) {
   .nav { padding: 12px 16px; gap: 12px; }
@@ -147,6 +150,7 @@ thead th { position: sticky; top: 0; background: var(--surface); font-weight: 60
   main { padding: 0 16px; }
   .panel { padding: 20px 16px 16px; }
   .kpi { padding: 16px; min-height: 212px; }
+  .updated { min-height: 4.65em; }
   .chart { height: 280px; }
   .chart-tall { height: 340px; }
 }

@@ -23,7 +23,8 @@
   };
 
   async function cargar(nombre) {
-    const r = await fetch(`data/${nombre}.json`, { cache: 'no-cache' });
+    // sin opciones de cache: asi reutiliza la descarga del <link rel="preload"> de index.html
+    const r = await fetch(`data/${nombre}.json`);
     if (!r.ok) throw new Error(`${nombre}.json: HTTP ${r.status}`);
     return r.json();
   }
@@ -192,8 +193,9 @@
       if (typeof Chart === 'undefined') throw new Error('no se pudo cargar la librería de gráficos');
       Chart.defaults.locale = 'es-ES';
       const act = new Date(precios.actualizado_en);
-      document.getElementById('actualizado').textContent =
-        `Datos actualizados el ${act.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })} a las ${act.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}. Fuentes oficiales: Red Eléctrica, OMIE y Eurostat.`;
+      // el resto de la frase ya esta en el HTML: solo se rellena la fecha (evita saltos de maquetacion)
+      document.getElementById('fecha').textContent =
+        `${act.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })} a las ${act.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
       if (demanda.fuente_alternativa) {
         const aviso = document.getElementById('aviso');
         aviso.textContent = 'La demanda se muestra por meses. Los datos diarios de Red Eléctrica (ESIOS) se añadirán más adelante.';

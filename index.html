@@ -7,6 +7,9 @@
 <meta name="description" content="Precio de la electricidad, demanda y con qué se produce la luz en España, con datos oficiales de Red Eléctrica, OMIE y Eurostat.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1d19'/%3E%3Cpath d='M18 4 8 18h7l-2 10 10-14h-7z' fill='%23e9a23b'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="data/precios.json" as="fetch" crossorigin>
+<link rel="preload" href="data/mix.json" as="fetch" crossorigin>
+<link rel="preload" href="data/demanda.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="styles.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js" defer></script>
 <script src="app.js" defer></script>
@@ -28,8 +31,7 @@
 <main id="contenido">
   <section class="masthead" aria-labelledby="titulo">
     <h1 id="titulo">Cuánto cuesta y de dónde sale la electricidad en España</h1>
-    <p class="updated" id="actualizado">Cargando datos…</p>
-    <p class="notice" id="aviso" hidden></p>
+    <p class="updated" id="actualizado">Datos actualizados el <span id="fecha">…</span>. Fuentes oficiales: Red Eléctrica, OMIE y Eurostat.</p>
   </section>
 
   <section class="kpis" aria-label="Cifras clave">
@@ -63,6 +65,7 @@
   <section class="panel" id="demanda" aria-labelledby="h-demanda">
     <h2 id="h-demanda">Cuánta electricidad consumimos</h2>
     <p class="explain" id="demanda-explain"></p>
+    <p class="notice" id="aviso" hidden></p>
     <div class="chart"><canvas id="c-demanda" role="img" aria-label="Gráfico de la demanda eléctrica"></canvas></div>
     <details><summary>Ver los datos en una tabla</summary><div class="table-wrap" id="t-demanda"></div></details>
   </section>

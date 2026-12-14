@@ -10,13 +10,15 @@
 }
 
 :root {
-  --bg: #eef1ee;            /* piedra fria */
+  /* paleta inspirada en comovaespana.es (DESIGN.md local de Sitepeel) */
+  --bg: #f5f4f0;            /* niebla */
   --surface: #ffffff;
-  --ink: #0f1d19;           /* tinta verde muy oscura */
-  --muted: #47554f;         /* 7.2:1 sobre --bg */
-  --line: #d3dad5;
-  --accent: #1d47c8;        /* cobalto */
+  --ink: #111111;           /* 18.9:1 sobre blanco */
+  --muted: #55534d;         /* 7.7:1 sobre blanco, 7.0:1 sobre --bg */
+  --line: #d9d6cd;
+  --accent: #111111;        /* enlaces */
   --accent-ink: #ffffff;
+  --highlight: #ffd400;     /* solo fondo de controles y realces, nunca texto (1.4:1) */
 
   /* colores por tecnologia */
   --eolica: #2a9d8f;
@@ -32,7 +34,7 @@
   --text-heading: 1.375rem;
   --text-body: 1rem;
   --text-sm: 0.875rem;
-  --radius: 14px;
+  --radius: 3px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -44,9 +46,11 @@ body {
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
-a { color: var(--accent); text-underline-offset: 3px; }
+a { color: var(--accent); text-decoration-color: var(--ink); text-underline-offset: 3px; }
+a:hover, a:focus-visible { background: var(--highlight); }
+/* foco de teclado siempre en tinta, nunca amarillo */
 a:focus-visible, input:focus-visible + label, summary:focus-visible {
-  outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px;
+  outline: 2px solid var(--ink); outline-offset: 2px; border-radius: var(--radius);
 }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip { position: absolute; left: -999px; top: 8px; background: var(--ink); color: #fff; padding: 8px 12px; z-index: 20; }
@@ -76,19 +80,20 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
 .masthead { padding: 40px 0 28px; }
 .masthead h1 {
   margin: 0; max-width: 18ch;
-  font-weight: 800; font-stretch: 80%;
-  font-size: clamp(2.5rem, 6.2vw, 5.25rem); line-height: 0.95; letter-spacing: -0.035em;
+  font-weight: 600; font-stretch: 80%;
+  font-size: clamp(2.5rem, 6.2vw, 5.25rem); line-height: 0.95; letter-spacing: -0.01em;
 }
 .updated { margin: 18px 0 0; color: var(--muted); font-size: var(--text-body); }
 .notice {
   margin: 14px 0 0; max-width: 65ch; padding: 10px 14px;
-  background: var(--surface); border-left: 3px solid var(--solar); color: var(--ink);
+  background: var(--surface); border-left: 3px solid var(--highlight); color: var(--ink);
 }
 
 /* cifras clave */
 .kpis {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   background: var(--surface); border-radius: var(--radius);
+  border-top: 3px solid var(--ink);
 }
 /* min-height: reserva el alto final antes de que app.js rellene las cifras (evita saltos de maquetacion, CLS) */
 .kpi { padding: 22px 24px; border-left: 1px solid var(--line); min-width: 0; min-height: 168px; }
@@ -100,8 +105,8 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
 .delta { color: var(--ink); font-weight: 600; }
 
 /* paneles */
-.panel { margin: 28px 0; padding: 28px 28px 20px; background: var(--surface); border-radius: var(--radius); }
-.panel h2 { margin: 0; font-size: var(--text-heading); font-weight: 700; letter-spacing: -0.015em; }
+.panel { margin: 28px 0; padding: 28px 28px 20px; background: var(--surface); border-radius: var(--radius); border-top: 3px solid var(--ink); }
+.panel h2 { margin: 0; font-size: var(--text-heading); font-weight: 600; letter-spacing: -0.01em; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .explain { margin: 8px 0 18px; max-width: 65ch; color: var(--muted); }
 .panel .notice { margin: -6px 0 18px; }
@@ -116,7 +121,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
   font-size: var(--text-sm); font-weight: 600; color: var(--muted);
   transition: background-color 160ms var(--ease), color 160ms var(--ease);
 }
-.segmented input:checked + label { background: var(--ink); color: #fff; }
+.segmented input:checked + label { background: var(--highlight); color: var(--ink); }
 
 /* tablas */
 details { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }

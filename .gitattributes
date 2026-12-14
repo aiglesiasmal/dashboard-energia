@@ -1,0 +1,3 @@
+# Los datos y el codigo se guardan con saltos de linea LF en cualquier sistema
+*.json text eol=lf
+*.py text eol=lf
